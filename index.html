@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent !important;
+    font-family: Arial, sans-serif;
+    color: white;
+}
+
+.scoreboard {
+    display: inline-flex;
+    margin: 8px;
+    background: rgba(13, 22, 35, 0.88);
+    border-radius: 9px;
+    overflow: hidden;
+    font-weight: bold;
+    font-size: 18px;
+}
+
+.teams {
+    min-width: 220px;
+}
+
+.team {
+    height: 38px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 8px;
+}
+
+.team + .team {
+    border-top: 1px solid #555;
+}
+
+.serve {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ffdb4d;
+}
+
+.sets, .points {
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+}
+
+.sets {
+    background: #414b59;
+    width: 50px;
+}
+
+.points {
+    background: #176bc0;
+    width: 65px;
+}
+
+.value {
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.value + .value {
+    border-top: 1px solid #777;
+}
+</style>
+</head>
+
+<body>
+
+<div class="scoreboard">
+
+    <div class="teams">
+        <div class="team">
+            <span class="serve"></span>
+            PuMa/U17T Black
+        </div>
+
+        <div class="team">
+            <span style="width:8px"></span>
+            Sopa/Black
+        </div>
+    </div>
+
+    <div class="sets">
+        <div class="value">1</div>
+        <div class="value">1</div>
+    </div>
+
+    <div class="points">
+        <div class="value">18</div>
+        <div class="value">16</div>
+    </div>
+
+</div>
+
+</body>
+</html>
