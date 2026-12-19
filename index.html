@@ -4,6 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
+<script>
+    // ===================================
+    // OTTELUN ASETUKSET
+    // ===================================
+
+    const MATCH_ID = 828002;
+
+    // Väliaikainen yhteystoken
+    const TOKEN = "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIwIiwiZXhwIjoxNzk3NzY3MDI1fQ.J3BZC45scQ73oGsg2Ki5ZwJ5yJPgoL986oB7OniqO1c";
+
+</script>
+
+<script src="https://unpkg.com/centrifuge@5.0.0/dist/centrifuge.js"></script>
+
 <style>
 html, body {
     margin: 0;
@@ -44,6 +58,11 @@ html, body {
     height: 8px;
     border-radius: 50%;
     background: #ffdb4d;
+    visibility: hidden;
+}
+
+.serve.active {
+    visibility: visible;
 }
 
 .sets, .points {
@@ -81,27 +100,87 @@ html, body {
 
     <div class="teams">
         <div class="team">
-            <span class="serve"></span>
-            PuMa/U17T Black
+            <span id="serveA" class="serve"></span>
+            <span id="nameA">Joukkue A</span>
         </div>
 
         <div class="team">
-            <span style="width:8px"></span>
-            Sopa/Black
+            <span id="serveB" class="serve"></span>
+            <span id="nameB">Joukkue B</span>
         </div>
     </div>
 
     <div class="sets">
-        <div class="value">1</div>
-        <div class="value">1</div>
+        <div class="value" id="setsA">0</div>
+        <div class="value" id="setsB">0</div>
     </div>
 
     <div class="points">
-        <div class="value">18</div>
-        <div class="value">16</div>
+        <div class="value" id="pointsA">0</div>
+        <div class="value" id="pointsB">0</div>
     </div>
 
 </div>
+
+<script>
+
+const $ = id => document.getElementById(id);
+
+function updateScore(match) {
+
+    if (match.match_id != MATCH_ID) return;
+
+    $("pointsA").textContent = match.live_ps_A ?? 0;
+    $("pointsB").textContent = match.live_ps_B ?? 0;
+
+    $("setsA").textContent = match.fs_A ?? 0;
+    $("setsB").textContent = match.fs_B ?? 0;
+
+    $("serveA").classList.toggle(
+        "active",
+        match.live_serve_team === "A"
+    );
+
+    $("serveB").classList.toggle(
+        "active",
+        match.live_serve_team === "B"
+    );
+
+    // Päivitä nimet, jos ne sisältyvät viestiin.
+    if (match.team_A_name) {
+        $("nameA").textContent = match.team_A_name;
+    }
+
+    if (match.team_B_name) {
+        $("nameB").textContent = match.team_B_name;
+    }
+}
+
+const centrifuge = new Centrifuge(
+    "wss://centrifugo.torneopal.com:8000/connection/websocket",
+    { token: TOKEN }
+);
+
+const subscription = centrifuge.newSubscription(
+    "lentopallo:" + MATCH_ID
+);
+
+subscription.on("publication", function(ctx) {
+    updateScore(ctx.data);
+});
+
+subscription.on("error", function(ctx) {
+    console.error("Kanavavirhe:", ctx);
+});
+
+centrifuge.on("error", function(ctx) {
+    console.error("Yhteysvirhe:", ctx);
+});
+
+subscription.subscribe();
+centrifuge.connect();
+
+</script>
 
 </body>
 </html>
