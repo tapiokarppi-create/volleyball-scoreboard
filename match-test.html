@@ -11,6 +11,7 @@
 // ===================================
 
 const MATCH_ID = 815927;
+
 const DEBUG = false;
 
 // ===================================
@@ -82,7 +83,6 @@ html, body {
 .points {
     background: #176bc0;
     width: 65px;
-    position: relative;
 }
 
 .value {
@@ -106,6 +106,9 @@ html, body {
     font-size: 13px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+.points {
+    position: relative;
 }
 
 .timeouts {
@@ -132,7 +135,6 @@ html, body {
     background: #ff3030;
     display: block;
 }
-
 #pointEvent {
     display: none;
     width: fit-content;
@@ -175,13 +177,12 @@ html, body {
     <div class="points">
         <div class="value" id="pointsA">-</div>
         <div class="value" id="pointsB">-</div>
-
+    
         <span id="timeoutsA" class="timeouts"></span>
         <span id="timeoutsB" class="timeouts"></span>
     </div>
 
 </div>
-
 <div id="pointEvent"></div>
 <div id="debug"></div>
 
@@ -211,9 +212,8 @@ function log(message) {
 }
 
 // ===================================
-// AIKALISÄT
+// PISTETIETOJEN PAIVITYS
 // ===================================
-
 function updateTimeouts(elementId, count) {
 
     const element = document.getElementById(elementId);
@@ -231,11 +231,6 @@ function updateTimeouts(elementId, count) {
         element.appendChild(dot);
     }
 }
-
-// ===================================
-// PISTETAPAHTUMAT
-// ===================================
-
 let currentScoreKey = null;
 
 function updatePointEvent(match) {
@@ -250,11 +245,9 @@ function updatePointEvent(match) {
 
     // Uusi pistetilanne: vanha tapahtuma pois heti.
     if (scoreKey !== currentScoreKey) {
-
         const firstUpdate = currentScoreKey === null;
 
         currentScoreKey = scoreKey;
-
         element.textContent = "";
         element.style.display = "none";
 
@@ -298,11 +291,6 @@ function updatePointEvent(match) {
     element.textContent = player + reason;
     element.style.display = "block";
 }
-
-// ===================================
-// PISTETIETOJEN PÄIVITYS
-// ===================================
-
 function updateScore(match) {
 
     if (!match) return;
@@ -340,9 +328,7 @@ function updateScore(match) {
         "active",
         match.live_serve_team === "B"
     );
-
     updatePointEvent(match);
-
     log("PISTEPÄIVITYS VASTAANOTETTU");
 }
 
@@ -369,6 +355,7 @@ async function getToken() {
     const html = await response.text();
 
     // Joukkueiden nimet
+
     const doc = new DOMParser().parseFromString(
         html,
         "text/html"
@@ -388,8 +375,9 @@ async function getToken() {
     }
 
     // Tokenin tunnistus
+
     const match = html.match(/token\s*:\s*['"]([^'"]+)['"]/);
-    
+
     if (!match) {
         throw new Error("Tokenia ei löytynyt");
     }
@@ -414,23 +402,26 @@ async function startScoreboard() {
         log("Muodostetaan WebSocket-yhteys...");
 
         const centrifuge = new Centrifuge(
-            "wsstrifugo.torneopal.com:8000/connection/websocket",
+            "wss://centrifugo.torneopal.com:8000/connection/websocket",
             { token: token }
         );
 
         centrifuge.on("connected", function() {
+
             log("WEBSOCKET YHDISTETTY");
+
         });
 
         centrifuge.on("disconnected", function(ctx) {
+
             log("Yhteys katkennut: " + ctx.reason);
+
         });
 
         centrifuge.on("error", function(ctx) {
-            log(
-                "WebSocket-virhe: " +
-                (ctx.error?.message || "Tuntematon")
-            );
+
+            log("WebSocket-virhe: " + (ctx.error?.message || "Tuntematon"));
+
         });
 
         const subscription = centrifuge.newSubscription(
@@ -463,6 +454,7 @@ async function startScoreboard() {
                     );
 
                     log("Viimeisin pistetilanne vastaanotettu");
+
                 }
 
             } catch (error) {
@@ -470,6 +462,7 @@ async function startScoreboard() {
                 log("HISTORY ERROR: " + error.message);
 
             }
+
         });
 
         subscription.on("publication", function(ctx) {
@@ -479,20 +472,23 @@ async function startScoreboard() {
             log("Uusi pistepäivitys");
 
             updateScore(ctx.data);
+
         });
 
         subscription.on("error", function(ctx) {
-            log(
-                "Kanavavirhe: " +
-                (ctx.error?.message || "Tuntematon")
-            );
+
+            log("Kanavavirhe: " + (ctx.error?.message || "Tuntematon"));
+
         });
 
         subscription.on("unsubscribed", function(ctx) {
+
             log("Kanavatilaus päättyi: " + ctx.reason);
+
         });
 
         subscription.subscribe();
+
         centrifuge.connect();
 
     } catch (error) {
@@ -501,10 +497,6 @@ async function startScoreboard() {
 
     }
 }
-
-// ===================================
-// KÄYNNISTYS
-// ===================================
 
 startScoreboard();
 
