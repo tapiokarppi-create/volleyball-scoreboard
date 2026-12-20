@@ -208,7 +208,8 @@ async function startTest() {
         });
 
         const subscription = centrifuge.newSubscription(
-            "lentopallo:" + MATCH_ID
+            "lentopallo:" + MATCH_ID,
+            { since: {} }
         );
 
         subscription.on("subscribed", function() {
