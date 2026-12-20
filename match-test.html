@@ -1,11 +1,17 @@
 <!DOCTYPE html>
 <html lang="fi">
-
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torneopal API Test</title>
 
-<title>Torneopal getMatch API Test</title>
+<script>
+// =====================================
+// MUUTA VAIN OTTELUN ID
+// =====================================
+const MATCH_ID = 827944;
+// =====================================
+</script>
 
 <style>
 body {
@@ -13,27 +19,13 @@ body {
     background: #20242b;
     color: white;
     padding: 20px;
-    max-width: 700px;
-    margin: auto;
 }
 
 .box {
     background: #333b48;
     padding: 15px;
-    margin-bottom: 15px;
-    border-radius: 8px;
-}
-
-input {
-    font-size: 20px;
-    padding: 10px;
-    width: 130px;
-}
-
-button {
-    font-size: 18px;
-    padding: 10px 15px;
-    cursor: pointer;
+    margin-bottom: 12px;
+    border-radius: 6px;
 }
 
 #status {
@@ -41,62 +33,143 @@ button {
     color: orange;
 }
 
-.score {
+#score {
     font-size: 32px;
     font-weight: bold;
-    margin: 15px 0;
-}
-
-.team {
-    margin: 8px 0;
-}
-
-#log {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font-size: 13px;
-    max-height: 300px;
-    overflow-y: auto;
 }
 
 pre {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    font-size: 12px;
     max-height: 300px;
     overflow-y: auto;
 }
 </style>
-
 </head>
 
 <body>
 
-<h2>Torneopal getMatch API Test</h2>
+<h2>Torneopal getMatch -testi</h2>
 
 <div class="box">
-
-    <form id="matchForm">
-        <label for="matchId">Ottelun ID:</label><br><br>
-
-        <input
-            type="number"
-            id="matchId"
-            value="827944"
-            min="1"
-            max="999999999"
-            required
-        >
-
-        <button type="submit">
-            Hae ottelu
-        </button>
-    </form>
-
+    Ottelu: <span id="matchId"></span><br><br>
+    Tila: <span id="status">Käynnistetään...</span>
 </div>
 
 <div class="box">
+    <div id="teams">Joukkueet: -</div>
+    <div id="score">- : -</div>
+    <div id="sets">Erät: -</div>
+    <div id="period">Käynnissä oleva erä: -</div>
+    <div id="matchStatus">Ottelun tila: -</div>
+</div>
 
-    <strong>Yhteyden tila:</strong><br><br>
+<div class="box">
+    <h3>Erätulokset</h3>
+    <div id="periodScores">-</div>
+</div>
 
- 
+<div class="box">
+    <h3>Testiloki</h3>
+    <pre id="log"></pre>
+</div>
+
+<script>
+
+const API_URL =
+    "https://lentopallo-api.torneopal.net/taso/rest/getMatch";
+
+const HASH_SECRET = "ysnyp4h6e9egetkc3s3v";
+
+const ACCEPT_HEADER = "json/df8e84j9xtdz269euy3h";
+
+const $ = id => document.getElementById(id);
+
+$("matchId").textContent = MATCH_ID;
+
+function log(message) {
+    const time = new Date().toLocaleTimeString("fi-FI");
+
+    $("log").textContent +=
+        time + " - " + message + "\n";
+}
+
+function setStatus(message, color = "orange") {
+    $("status").textContent = message;
+    $("status").style.color = color;
+    log(message);
+}
+
+async function sha256(text) {
+    const data = new TextEncoder().encode(text);
+
+    const digest = await crypto.subtle.digest(
+        "SHA-256",
+        data
+    );
+
+    return Array.from(new Uint8Array(digest))
+        .map(b => b.toString(16).padStart(2, "0"))
+        .join("");
+}
+
+function showMatch(data) {
+    const m = data.match;
+
+    if (!m) {
+        throw new Error("match-objekti puuttuu");
+    }
+
+    $("teams").textContent =
+        m.team_A_name + " - " + m.team_B_name;
+
+    $("score").textContent =
+        (m.live_ps_A ?? "-") + " : " +
+        (m.live_ps_B ?? "-");
+
+    $("sets").textContent =
+        "Erät: " + m.fs_A + " : " + m.fs_B;
+
+    $("period").textContent =
+        "Käynnissä oleva erä: " + m.live_period;
+
+    $("matchStatus").textContent =
+        "Ottelun tila: " + m.status;
+
+    const lines = [];
+
+    for (let i = 1; i <= 5; i++) {
+        const a = m["p" + i + "s_A"];
+        const b = m["p" + i + "s_B"];
+
+        if (a !== undefined && a !== null && a !== "") {
+            lines.push(i + ". erä: " + a + " - " + b);
+        }
+    }
+
+    $("periodScores").textContent =
+        lines.join("\n") || "Ei erätietoja";
+
+    $("periodScores").style.whiteSpace = "pre-line";
+}
+
+async function startTest() {
+    try {
+        setStatus("Muodostetaan API-pyyntö...");
+
+        const timeStamp = Date.now();
+
+        const hashInput =
+            "getMatch?" +
+            HASH_SECRET +
+            "&match_id=" + MATCH_ID +
+            "&timeStamp=" + timeStamp;
+
+        const hash = await sha256(hashInput);
+
+        log("SHA-256 muodostettu");
+
+        const url = new URL(API_URL);
+
+        url.searchParams.set("match_id", MATCH_ID);
+        url.searchParams.set("timeStamp", 
