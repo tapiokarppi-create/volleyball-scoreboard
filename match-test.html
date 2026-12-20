@@ -288,7 +288,7 @@ function updatePointEvent(match) {
           event.player_name + " | "
         : "";
 
-    element.textContent = player + reason;
+    element.textContent = reason + (player ? " | " + player.replace(/ \| $/, "") : "");
     element.style.display = "block";
 }
 function updateScore(match) {
