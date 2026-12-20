@@ -3,42 +3,131 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Torneopal Token Test</title>
+
+<title>Torneopal WebSocket Test</title>
+
+<script src="https://unpkg.com/centrifuge@5.0.0/dist/centrifuge.js"></script>
+
 <style>
 body {
     font-family: Arial, sans-serif;
-    padding: 20px;
     background: #20242b;
     color: white;
-}
-#result {
     padding: 20px;
-    border-radius: 8px;
+}
+
+.box {
     background: #333;
+    padding: 15px;
+    margin-bottom: 15px;
+    border-radius: 8px;
+}
+
+#status {
+    font-weight: bold;
+    color: orange;
+}
+
+.score {
+    font-size: 40px;
+    font-weight: bold;
+}
+
+#log {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+    font-size: 13px;
 }
 </style>
 </head>
 
 <body>
 
-<h2>Torneopal Token Test</h2>
-<div id="result">Testi käynnistyy...</div>
+<h2>Torneopal WebSocket Test</h2>
+
+<div class="box">
+    Ottelu: <span id="match"></span><br><br>
+    Tila: <span id="status">Käynnistetään...</span>
+</div>
+
+<div class="box">
+    <div class="score">
+        <span id="pointsA">-</span>
+        :
+        <span id="pointsB">-</span>
+    </div>
+
+    Erät:
+    <span id="setsA">-</span>
+    :
+    <span id="setsB">-</span>
+</div>
+
+<div class="box">
+    <strong>Tapahtumaloki</strong>
+    <div id="log"></div>
+</div>
 
 <script>
 
+// ===================================
+// OTTELUN ASETUKSET
+// ===================================
+
 const MATCH_ID = 818500;
 
-async function testToken() {
+// ===================================
 
-    const result = document.getElementById("result");
+document.getElementById("match").textContent = MATCH_ID;
 
-    const url =
-        "https://kisa.lentopallo.fi/taso/scoreboard.php?otteluid="
-        + MATCH_ID;
+function log(message) {
+    const el = document.getElementById("log");
+
+    const time = new Date().toLocaleTimeString("fi-FI");
+
+    el.textContent =
+        time + " - " + message + "\n" + el.textContent;
+}
+
+function status(message, color = "orange") {
+    const el = document.getElementById("status");
+
+    el.textContent = message;
+    el.style.color = color;
+
+    log(message);
+}
+
+function updateScore(match) {
+
+    if (String(match.match_id) !== String(MATCH_ID)) {
+        return;
+    }
+
+    document.getElementById("pointsA").textContent =
+        match.live_ps_A ?? "-";
+
+    document.getElementById("pointsB").textContent =
+        match.live_ps_B ?? "-";
+
+    document.getElementById("setsA").textContent =
+        match.fs_A ?? "-";
+
+    document.getElementById("setsB").textContent =
+        match.fs_B ?? "-";
+
+    status("PISTEPÄIVITYS VASTAANOTETTU", "lime");
+}
+
+async function startTest() {
 
     try {
+
+        status("Haetaan tokenia...");
+
+        const url =
+            "https://kisa.lentopallo.fi/taso/scoreboard.php?otteluid="
+            + MATCH_ID;
 
         const response = await fetch(url, {
             cache: "no-store"
@@ -51,49 +140,97 @@ async function testToken() {
         const html = await response.text();
 
         const match = html.match(
-        /new Centrifuge\([^,]+,\s*\{\s*token\s*:\s*['"]([^'"]+)['"]/
+            /new\s+Centrifuge\s*\([^'"]+['"]/
         );
 
-        if (match) {
-
-            const payload = JSON.parse(
-                atob(
-                    match[1].split(".")[1]
-                        .replace(/-/g, "+")
-                        .replace(/_/g, "/")
-                )
-            );
-
-            result.textContent =
-                "SUCCESS!\n\n" +
-                "Token löytyi.\n" +
-                "Ottelu: " + MATCH_ID + "\n" +
-                "Vanhenee: " +
-                new Date(payload.exp * 1000)
-                    .toLocaleString("fi-FI");
-
-            result.style.background = "green";
-
-        } else {
-
-            result.textContent =
-                "Sivu luettiin, mutta tokenia ei löytynyt.";
-
-            result.style.background = "orange";
+        if (!match) {
+            throw new Error("Tokenia ei löytynyt");
         }
+
+        const token = match[1];
+
+        status("Token löytyi", "lime");
+
+        // Luetaan tokenin vanhenemisaika
+
+        const payload = JSON.parse(
+            atob(
+                token.split(".")[1]
+                    .replace(/-/g, "+")
+                    .replace(/_/g, "/")
+            )
+        );
+
+        log(
+            "Token vanhenee: " +
+            new Date(payload.exp * 1000)
+                .toLocaleString("fi-FI")
+        );
+
+        // ===================================
+        // WEBSOCKET-YHTEYS
+        // ===================================
+
+        status("Muodostetaan WebSocket-yhteys...");
+
+        const centrifuge = new Centrifuge(
+            "wss://centrifugo.torneopal.com:8000/connection/websocket",
+            { token: token }
+        );
+
+        centrifuge.on("connected", function() {
+            status("WEBSOCKET YHDISTETTY", "lime");
+        });
+
+        centrifuge.on("disconnected", function(ctx) {
+            status(
+                "Yhteys katkennut: " + ctx.reason,
+                "red"
+            );
+        });
+
+        centrifuge.on("error", function(ctx) {
+            log("WebSocket-virhe: " + JSON.stringify(ctx));
+        });
+
+        const subscription = centrifuge.newSubscription(
+            "lentopallo:" + MATCH_ID
+        );
+
+        subscription.on("subscribed", function() {
+            status("OTTELUKANAVA TILATTU", "lime");
+        });
+
+        subscription.on("publication", function(ctx) {
+
+            log("Uusi pistepäivitys");
+
+            updateScore(ctx.data);
+
+        });
+
+        subscription.on("error", function(ctx) {
+            log("Kanavavirhe: " + JSON.stringify(ctx));
+        });
+
+        subscription.on("unsubscribed", function(ctx) {
+            log("Kanavatilaus päättyi: " + ctx.reason);
+        });
+
+        subscription.subscribe();
+
+        centrifuge.connect();
 
     } catch (error) {
 
-        result.textContent =
-            "TEST FAILED\n\n" +
-            error.message +
-            "\n\nMahdollinen CORS-rajoitus.";
+        status("TESTI EPÄONNISTUI", "red");
 
-        result.style.background = "darkred";
+        log(error.message);
+
     }
 }
 
-testToken();
+startTest();
 
 </script>
 
