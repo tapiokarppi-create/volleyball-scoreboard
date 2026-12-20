@@ -10,7 +10,7 @@
 // OTTELUN ASETUKSET
 // ===================================
 
-const MATCH_ID = 827941;
+const MATCH_ID = 802514;
 
 const DEBUG = true;
 
@@ -256,7 +256,7 @@ async function getToken() {
     const match = html.match(/token\s*:\s*['"]([^'"]+)['"]/);
 
     if (!match) {
-        throw new Error(ia ei löytynyt");
+        throw new Error("Tokenia ei löytynyt");
     }
 
     const token = match[1];
