@@ -185,10 +185,6 @@ async function getToken() {
 
 function updateScore(match) {
 
-    if (String(match.match_id) !== String(MATCH_ID)) {
-        return;
-    }
-
     $("pointsA").textContent = match.live_ps_A || 0;
     $("pointsB").textContent = match.live_ps_B || 0;
 
