@@ -3,286 +3,504 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Torneopal API Test</title>
 
 <script>
-// =====================================
-// MUUTA VAIN OTTELUN  ID
-// =====================================
-const MATCH_ID = 828112;
-// =====================================
+
+// ===================================
+// OTTELUN ASETUKSET
+// ===================================
+
+const MATCH_ID = 815927;
+
+const DEBUG = false;
+
+// ===================================
+
 </script>
 
+<title>Volleyball Scoreboard</title>
+
+<script src="https://unpkg.com/centrifuge@5.0.0/dist/centrifuge.js"></script>
+
 <style>
-body {
+html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent !important;
     font-family: Arial, sans-serif;
+    color: white;
+}
+
+.scoreboard {
+    display: inline-flex;
+    margin: 8px;
+    background: rgba(13, 22, 35, 0.88);
+    border-radius: 9px;
+    overflow: hidden;
+    font-weight: bold;
+    font-size: 18px;
+}
+
+.teams {
+    min-width: 220px;
+}
+
+.team {
+    height: 38px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 8px;
+}
+
+.team + .team {
+    border-top: 1px solid #555;
+}
+
+.serve {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #00e676;
+    visibility: hidden;
+}
+
+.serve.active {
+    visibility: visible;
+}
+
+.sets, .points {
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+}
+
+.sets {
+    background: #414b59;
+    width: 50px;
+}
+
+.points {
+    background: #176bc0;
+    width: 65px;
+}
+
+.value {
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.value + .value {
+    border-top: 1px solid #777;
+}
+
+#debug {
+    display: none;
+    margin: 8px;
+    padding: 12px;
     background: #20242b;
     color: white;
-    padding: 20px;
-}
-
-.box {
-    background: #333b48;
-    padding: 15px;
-    margin-bottom: 12px;
-    border-radius: 6px;
-}
-
-#status {
-    font-weight: bold;
-    color: orange;
-}
-
-#score {
-    font-size: 32px;
-    font-weight: bold;
-}
-
-pre {
+    border-radius: 8px;
+    font-size: 13px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    max-height: 300px;
-    overflow-y: auto;
+}
+.points {
+    position: relative;
+}
+
+.timeouts {
+    position: absolute;
+    right: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin: 0;
+}
+
+#timeoutsA {
+    top: 7px;
+}
+
+#timeoutsB {
+    bottom: 7px;
+}
+
+.timeout-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff3030;
+    display: block;
+}
+#pointEvent {
+    display: none;
+    width: fit-content;
+    max-width: 440px;
+    margin: 0 8px 8px;
+    padding: 8px 14px;
+    background: rgba(13, 22, 35, 0.88);
+    color: white;
+    border-radius: 7px;
+    font-size: 16px;
+    font-weight: bold;
+    font-family: Arial, sans-serif;
 }
 </style>
 </head>
 
 <body>
 
-<h2>Torneopal getMatch -testi</h2>
+<div class="scoreboard">
 
-<div class="box">
-    Ottelu: <span id="matchId"></span><br><br>
-    Tila: <span id="status">Käynnistetään...</span>
-</div>
+    <div class="teams">
 
-<div class="box">
-    <div id="teams">Joukkueet: -</div>
-    <div id="score">- : -</div>
-    <div id="sets">Erät: -</div>
-    <div id="period">Käynnissä oleva erä: -</div>
-    <div id="matchStatus">Ottelun tila: -</div>
-</div>
+        <div class="team">
+            <span id="serveA" class="serve"></span>
+            <span id="nameA">Joukkue A</span>
+        </div>
 
-<div class="box">
-    <div class="box">
-    <h3>Joukkueiden logot</h3>
+        <div class="team">
+            <span id="serveB" class="serve"></span>
+            <span id="nameB">Joukkue B</span>
+        </div>
 
-    <div>
-        <strong>Kotijoukkue</strong><br>
-        <img id="logoA" alt="Kotijoukkueen logo"
-             style="height:80px;max-width:120px;object-fit:contain;">
-        <div id="logoUrlA"></div>
-        <div id="logoStatusA"></div>
     </div>
 
-    <hr>
-
-    <div>
-        <strong>Vierasjoukkue</strong><br>
-        <img id="logoB" alt="Vierasjoukkueen logo"
-             style="height:80px;max-width:120px;object-fit:contain;">
-        <div id="logoUrlB"></div>
-        <div id="logoStatusB"></div>
+    <div class="sets">
+        <div class="value" id="setsA">-</div>
+        <div class="value" id="setsB">-</div>
     </div>
-</div>
-    <h3>Erätulokset</h3>
-    <div id="periodScores">-</div>
-</div>
 
-<div class="box">
-    <h3>Testiloki</h3>
-    <pre id="log"></pre>
+    <div class="points">
+        <div class="value" id="pointsA">-</div>
+        <div class="value" id="pointsB">-</div>
+    
+        <span id="timeoutsA" class="timeouts"></span>
+        <span id="timeoutsB" class="timeouts"></span>
+    </div>
+
 </div>
+<div id="pointEvent"></div>
+<div id="debug"></div>
 
 <script>
 
-const API_URL =
-    "https://lentopallo-api.torneopal.net/taso/rest/getMatch";
-
-const HASH_SECRET = "ysnyp4h6e9egetkc3s3v";
-
-const ACCEPT_HEADER = "json/df8e84j9xtdz269euy3h";
-
 const $ = id => document.getElementById(id);
 
-$("matchId").textContent = MATCH_ID;
+if (DEBUG) {
+    $("debug").style.display = "block";
+}
+
+// ===================================
+// TAPAHTUMALOKI
+// ===================================
 
 function log(message) {
+
+    console.log(message);
+
+    if (!DEBUG) return;
+
     const time = new Date().toLocaleTimeString("fi-FI");
 
-    $("log").textContent +=
-        time + " - " + message + "\n";
+    $("debug").textContent =
+        time + " - " + message + "\n" +
+        $("debug").textContent.slice(0, 4000);
 }
 
-function setStatus(message, color = "orange") {
-    $("status").textContent = message;
-    $("status").style.color = color;
-    log(message);
-}
+// ===================================
+// PISTETIETOJEN PAIVITYS
+// ===================================
+function updateTimeouts(elementId, count) {
 
-async function sha256(text) {
-    const data = new TextEncoder().encode(text);
+    const element = document.getElementById(elementId);
 
-    const digest = await crypto.subtle.digest(
-        "SHA-256",
-        data
+    const number = Math.min(
+        2,
+        Math.max(0, Number(count) || 0)
     );
 
-    return Array.from(new Uint8Array(digest))
-        .map(b => b.toString(16).padStart(2, "0"))
-        .join("");
+    element.replaceChildren();
+
+    for (let i = 0; i < number; i++) {
+        const dot = document.createElement("span");
+        dot.className = "timeout-dot";
+        element.appendChild(dot);
+    }
 }
-function showLogo(side, url) {
+let currentScoreKey = null;
 
-    const img = document.getElementById("logo" + side);
-    const urlElement = document.getElementById("logoUrl" + side);
-    const statusElement = document.getElementById("logoStatus" + side);
+function updatePointEvent(match) {
 
-    img.onload = null;
-    img.onerror = null;
-    img.removeAttribute("src");
+    const period = String(match.live_period ?? "");
+    const pointsA = String(match.live_ps_A ?? "");
+    const pointsB = String(match.live_ps_B ?? "");
 
-    urlElement.textContent = url || "URL puuttuu";
+    const scoreKey = period + ":" + pointsA + ":" + pointsB;
 
-    if (!url) {
-        statusElement.textContent = "EI LOGOA";
+    const element = document.getElementById("pointEvent");
+
+    // Uusi pistetilanne: vanha tapahtuma pois heti.
+    if (scoreKey !== currentScoreKey) {
+        const firstUpdate = currentScoreKey === null;
+
+        currentScoreKey = scoreKey;
+        element.textContent = "";
+        element.style.display = "none";
+
+        // Ensimmäisellä sivulatauksella ei näytetä
+        // mahdollista vanhaa pistetapahtumaa.
+        if (firstUpdate) return;
+    }
+
+    const events = match.recent_events || [];
+
+    const matchingEvents = events.filter(event =>
+        event.code === "piste" &&
+        String(event.period) === period &&
+        String(event.ps_A) === pointsA &&
+        String(event.ps_B) === pointsB &&
+        event.description
+    );
+
+    if (matchingEvents.length === 0) return;
+
+    const event = matchingEvents[matchingEvents.length - 1];
+
+    const descriptions = {
+        serve: "Ässä",
+        attack: "Hyökkäys",
+        return: "VO-hyökkäys",
+        block: "Torjunta",
+        error_serve: "Syöttövirhe",
+        error_attack: "Hyökkäysvirhe",
+        error_technical: "Tekninen virhe"
+    };
+
+    const reason =
+        descriptions[event.description] || event.description;
+
+    const player = event.player_name
+        ? (event.shirt_number ? "#" + event.shirt_number + " " : "") +
+          event.player_name + " | "
+        : "";
+
+    element.textContent = player + reason;
+    element.style.display = "block";
+}
+function updateScore(match) {
+
+    if (!match) return;
+
+    if (
+        match.match_id != null &&
+        String(match.match_id) !== String(MATCH_ID)
+    ) {
+        log("Väärä ottelutunnus");
         return;
     }
 
-    // Hyväksytään vain HTTPS-osoitteet
-    let parsed;
+    $("pointsA").textContent =
+        match.live_ps_A === "" ? 0 : match.live_ps_A ?? "-";
+
+    $("pointsB").textContent =
+        match.live_ps_B === "" ? 0 : match.live_ps_B ?? "-";
+
+    $("setsA").textContent =
+        match.fs_A ?? "-";
+
+    $("setsB").textContent =
+        match.fs_B ?? "-";
+
+    // Käytetyt aikalisät
+    updateTimeouts("timeoutsA", match.live_timeouts_A);
+    updateTimeouts("timeoutsB", match.live_timeouts_B);
+
+    $("serveA").classList.toggle(
+        "active",
+        match.live_serve_team === "A"
+    );
+
+    $("serveB").classList.toggle(
+        "active",
+        match.live_serve_team === "B"
+    );
+    updatePointEvent(match);
+    log("PISTEPÄIVITYS VASTAANOTETTU");
+}
+
+// ===================================
+// TOKEN JA JOUKKUEIDEN NIMET
+// ===================================
+
+async function getToken() {
+
+    log("Haetaan tokenia...");
+
+    const url =
+        "https://kisa.lentopallo.fi/taso/scoreboard.php?otteluid="
+        + MATCH_ID;
+
+    const response = await fetch(url, {
+        cache: "no-store"
+    });
+
+    if (!response.ok) {
+        throw new Error("HTTP " + response.status);
+    }
+
+    const html = await response.text();
+
+    // Joukkueiden nimet
+
+    const doc = new DOMParser().parseFromString(
+        html,
+        "text/html"
+    );
+
+    const homeName = doc.querySelector("#homename span");
+    const awayName = doc.querySelector("#awayname span");
+
+    if (homeName) {
+        $("nameA").textContent =
+            homeName.textContent.trim();
+    }
+
+    if (awayName) {
+        $("nameB").textContent =
+            awayName.textContent.trim();
+    }
+
+    // Tokenin tunnistus
+
+    const match = html.match(/token\s*:\s*['"]([^'"]+)['"]/);
+
+    if (!match) {
+        throw new Error("Tokenia ei löytynyt");
+    }
+
+    const token = match[1];
+
+    log("Token löytyi");
+
+    return token;
+}
+
+// ===================================
+// WEBSOCKET
+// ===================================
+
+async function startScoreboard() {
 
     try {
-        parsed = new URL(url);
 
-        if (parsed.protocol !== "https:") {
-            throw new Error("Ei HTTPS");
-        }
+        const token = await getToken();
+
+        log("Muodostetaan WebSocket-yhteys...");
+
+        const centrifuge = new Centrifuge(
+            "wss://centrifugo.torneopal.com:8000/connection/websocket",
+            { token: token }
+        );
+
+        centrifuge.on("connected", function() {
+
+            log("WEBSOCKET YHDISTETTY");
+
+        });
+
+        centrifuge.on("disconnected", function(ctx) {
+
+            log("Yhteys katkennut: " + ctx.reason);
+
+        });
+
+        centrifuge.on("error", function(ctx) {
+
+            log("WebSocket-virhe: " + (ctx.error?.message || "Tuntematon"));
+
+        });
+
+        const subscription = centrifuge.newSubscription(
+            "lentopallo:" + MATCH_ID,
+            { since: {} }
+        );
+
+        let liveReceived = false;
+
+        subscription.on("subscribed", async function() {
+
+            log("OTTELUKANAVA TILATTU");
+
+            try {
+
+                const history = await subscription.history({
+                    limit: 1,
+                    reverse: true
+                });
+
+                log("HISTORY: " + history.publications.length);
+
+                if (
+                    history.publications.length > 0 &&
+                    !liveReceived
+                ) {
+
+                    updateScore(
+                        history.publications[0].data
+                    );
+
+                    log("Viimeisin pistetilanne vastaanotettu");
+
+                }
+
+            } catch (error) {
+
+                log("HISTORY ERROR: " + error.message);
+
+            }
+
+        });
+
+        subscription.on("publication", function(ctx) {
+
+            liveReceived = true;
+
+            log("Uusi pistepäivitys");
+
+            updateScore(ctx.data);
+
+        });
+
+        subscription.on("error", function(ctx) {
+
+            log("Kanavavirhe: " + (ctx.error?.message || "Tuntematon"));
+
+        });
+
+        subscription.on("unsubscribed", function(ctx) {
+
+            log("Kanavatilaus päättyi: " + ctx.reason);
+
+        });
+
+        subscription.subscribe();
+
+        centrifuge.connect();
 
     } catch (error) {
-        statusElement.textContent = "VIRHEELLINEN URL";
-        return;
+
+        log("KÄYNNISTYSVIRHE: " + error.message);
+
     }
-
-    img.onload = function() {
-        statusElement.textContent = "LOGO LADATTU OK";
-    };
-
-    img.onerror = function() {
-        statusElement.textContent = "LOGON LATAUS EPÄONNISTUI";
-    };
-
-    statusElement.textContent = "Ladataan...";
-    img.src = parsed.href;
-}
-function showMatch(data) {
-    const m = data.match;
-
-    if (!m) {
-        throw new Error("match-objekti puuttuu");
-    }
-
-    $("teams").textContent =
-        m.team_A_name + " - " + m.team_B_name;
-showLogo("A", m.club_A_crest);
-showLogo("B", m.club_B_crest);
-    $("score").textContent =
-        (m.live_ps_A ?? "-") + " : " +
-        (m.live_ps_B ?? "-");
-
-    $("sets").textContent =
-        "Erät: " + m.fs_A + " : " + m.fs_B;
-
-    $("period").textContent =
-        "Käynnissä oleva erä: " + m.live_period;
-
-    $("matchStatus").textContent =
-        "Ottelun tila: " + m.status;
-
-    const lines = [];
-
-    for (let i = 1; i <= 5; i++) {
-        const a = m["p" + i + "s_A"];
-        const b = m["p" + i + "s_B"];
-
-        if (a !== undefined && a !== null && a !== "") {
-            lines.push(i + ". erä: " + a + " - " + b);
-        }
-    }
-
-    $("periodScores").textContent =
-        lines.join("\n") || "Ei erätietoja";
-
-    $("periodScores").style.whiteSpace = "pre-line";
 }
 
-async function startTest() {
-    try {
-        setStatus("Muodostetaan API-pyyntö...");
-
-        const timeStamp = Date.now();
-
-        const hashInput =
-            "getMatch?" +
-            HASH_SECRET +
-            "&match_id=" + MATCH_ID +
-            "&timeStamp=" + timeStamp;
-
-        const hash = await sha256(hashInput);
-
-        log("SHA-256 muodostettu");
-
-        const url = new URL(API_URL);
-
-        url.searchParams.set("match_id", MATCH_ID);
-        url.searchParams.set("timeStamp", timeStamp);
-url.searchParams.set("hash", hash);
-
-setStatus("Haetaan ottelutietoja...");
-
-const response = await fetch(url.toString(), {
-    method: "GET",
-    headers: {
-        "Accept": ACCEPT_HEADER
-    },
-    cache: "no-store"
-});
-
-log("HTTP-status: " + response.status);
-
-const text = await response.text();
-
-log("Vastauksen alku: " + text.slice(0, 500));
-
-if (!response.ok) {
-    throw new Error("HTTP " + response.status);
-}
-
-const data = JSON.parse(text);
-
-if (data.call?.status === "error") {
-    throw new Error(data.call.error || "API-virhe");
-}
-
-showMatch(data);
-
-setStatus("SUCCESS", "lime");
-
-} catch (error) {
-    setStatus("TEST FAILED", "red");
-    log("Virhe: " + error.message);
-}
-}
-
-// Automaattinen päivitys 10 sekunnin välein
-async function autoUpdate() {
-    await startTest();
-    setTimeout(autoUpdate, 10000);
-}
-
-autoUpdate();
+startScoreboard();
 
 </script>
+
 </body>
 </html>
