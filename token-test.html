@@ -138,7 +138,23 @@ async function startTest() {
         }
 
         const html = await response.text();
-
+        
+        // Testataan alkutilanteen hakemista
+        const scoreUrl =
+            "https://kisa.lentopallo.fi/taso/rest/getScore?match_id="
+            + MATCH_ID;
+        
+        try {
+            const scoreResponse = await fetch(scoreUrl);
+        
+            const scoreData = await scoreResponse.json();
+        
+            log("ALKUTILANNE: " + JSON.stringify(scoreData));
+        
+        } catch (error) {
+            log("ALKUTILANTEEN HAKU EPÄONNISTUI: " + error.message);
+        }
+        
         const match = html.match(/token\s*:\s*['"]([^'"]+)['"]/);
 
         if (!match) {
