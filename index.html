@@ -107,11 +107,25 @@ html, body {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+.points {
+    position: relative;
+}
+
 .timeouts {
-    display: inline-flex;
-    gap: 4px;
-    margin-left: 8px;
-    align-items: center;
+    position: absolute;
+    right: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin: 0;
+}
+
+#timeoutsA {
+    top: 7px;
+}
+
+#timeoutsB {
+    bottom: 7px;
 }
 
 .timeout-dot {
@@ -119,8 +133,7 @@ html, body {
     height: 7px;
     border-radius: 50%;
     background: #ff3030;
-    display: inline-block;
-    flex-shrink: 0;
+    display: block;
 }
 </style>
 </head>
@@ -134,13 +147,11 @@ html, body {
         <div class="team">
             <span id="serveA" class="serve"></span>
             <span id="nameA">Joukkue A</span>
-            <span id="timeoutsA" class="timeouts"></span>
         </div>
 
         <div class="team">
             <span id="serveB" class="serve"></span>
             <span id="nameB">Joukkue B</span>
-            <span id="timeoutsB" class="timeouts"></span>
         </div>
 
     </div>
@@ -153,6 +164,9 @@ html, body {
     <div class="points">
         <div class="value" id="pointsA">-</div>
         <div class="value" id="pointsB">-</div>
+    
+        <span id="timeoutsA" class="timeouts"></span>
+        <span id="timeoutsB" class="timeouts"></span>
     </div>
 
 </div>
