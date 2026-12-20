@@ -5,15 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
 <script>
-    // ===================================
-    // OTTELUN ASETUKSET
-    // Muuta vain ottelun ID
-    // ===================================
 
-    const MATCH_ID = 826319;
+// ===================================
+// OTTELUN ASETUKSET
+// ===================================
 
-    // ===================================
+const MATCH_ID = 827941;
+
+const DEBUG = true;
+
+// ===================================
+
 </script>
+
+<title>Volleyball Scoreboard</title>
 
 <script src="https://unpkg.com/centrifuge@5.0.0/dist/centrifuge.js"></script>
 
@@ -90,6 +95,19 @@ html, body {
 .value + .value {
     border-top: 1px solid #777;
 }
+
+#debug {
+    display: none;
+    margin: 8px;
+    padding: 12px;
+    background: #20242b;
+    color: white;
+    border-radius: 8px;
+    font-size: 13px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 </style>
 </head>
 
@@ -98,6 +116,7 @@ html, body {
 <div class="scoreboard">
 
     <div class="teams">
+
         <div class="team">
             <span id="serveA" class="serve"></span>
             <span id="nameA">Joukkue A</span>
@@ -107,6 +126,7 @@ html, body {
             <span id="serveB" class="serve"></span>
             <span id="nameB">Joukkue B</span>
         </div>
+
     </div>
 
     <div class="sets">
@@ -121,62 +141,31 @@ html, body {
 
 </div>
 
+<div id="debug"></div>
+
 <script>
 
 const $ = id => document.getElementById(id);
 
-const MATCH_URL =
-    "https://kisa.lentopallo.fi/taso/scoreboard.php?otteluid="
-    + MATCH_ID;
-
-const WS_URL =
-    "wss://centrifugo.torneopal.com:8000/connection/websocket";
+if (DEBUG) {
+    $("debug").style.display = "block";
+}
 
 // ===================================
-// AUTOMAATTINEN TOKENIN HAKU
+// TAPAHTUMALOKI
 // ===================================
 
-async function getToken() {
+function log(message) {
 
-    const response = await fetch(MATCH_URL, {
-        cache: "no-store"
-    });
+    console.log(message);
 
-    if (!response.ok) {
-        throw new Error("HTTP " + response.status);
-    }
+    if (!DEBUG) return;
 
-    const html = await response.text();
+    const time = new Date().toLocaleTimeString("fi-FI");
 
-    const doc = new DOMParser().parseFromString(
-        html,
-        "text/html"
-    );
-
-    // Haetaan joukkueiden nimet
-
-    const homeName = doc.querySelector("#homename span");
-    const awayName = doc.querySelector("#awayname span");
-
-    if (homeName) {
-        $("nameA").textContent = homeName.textContent.trim();
-    }
-
-    if (awayName) {
-        $("nameB").textContent = awayName.textContent.trim();
-    }
-
-    // Haetaan WebSocket-token
-
-    const match = html.match(/token\s*:\s*[^'"]+['"]/);
-
-    if (!match) {
-        throw new Error("Tokenia ei löytynyt");
-    }
-
-    console.log("Uusi token haettu onnistuneesti");
-
-    return match[1];
+    $("debug").textContent =
+        time + " - " + message + "\n" +
+        $("debug").textContent.slice(0, 4000);
 }
 
 // ===================================
@@ -185,11 +174,27 @@ async function getToken() {
 
 function updateScore(match) {
 
-    $("pointsA").textContent = match.live_ps_A || 0;
-    $("pointsB").textContent = match.live_ps_B || 0;
+    if (!match) return;
 
-    $("setsA").textContent = Math.max(0, Number(match.fs_A) || 0);
-    $("setsB").textContent = Math.max(0, Number(match.fs_B) || 0);
+    if (
+        match.match_id != null &&
+        String(match.match_id) !== String(MATCH_ID)
+    ) {
+        log("Väärä ottelutunnus");
+        return;
+    }
+
+    $("pointsA").textContent =
+        match.live_ps_A === "" ? 0 : match.live_ps_A ?? "-";
+
+    $("pointsB").textContent =
+        match.live_ps_B === "" ? 0 : match.live_ps_B ?? "-";
+
+    $("setsA").textContent =
+        match.fs_A ?? "-";
+
+    $("setsB").textContent =
+        match.fs_B ?? "-";
 
     $("serveA").classList.toggle(
         "active",
@@ -201,18 +206,68 @@ function updateScore(match) {
         match.live_serve_team === "B"
     );
 
-    if (match.team_A_name) {
-        $("nameA").textContent = match.team_A_name;
-    }
-
-    if (match.team_B_name) {
-        $("nameB").textContent = match.team_B_name;
-    }
-
+    log("PISTEPÄIVITYS VASTAANOTETTU");
 }
 
 // ===================================
-// WEBSOCKET-YHTEYS
+// TOKEN JA JOUKKUEIDEN NIMET
+// ===================================
+
+async function getToken() {
+
+    log("Haetaan tokenia...");
+
+    const url =
+        "https://kisa.lentopallo.fi/taso/scoreboard.php?otteluid="
+        + MATCH_ID;
+
+    const response = await fetch(url, {
+        cache: "no-store"
+    });
+
+    if (!response.ok) {
+        throw new Error("HTTP " + response.status);
+    }
+
+    const html = await response.text();
+
+    // Joukkueiden nimet
+
+    const doc = new DOMParser().parseFromString(
+        html,
+        "text/html"
+    );
+
+    const homeName = doc.querySelector("#homename span");
+    const awayName = doc.querySelector("#awayname span");
+
+    if (homeName) {
+        $("nameA").textContent =
+            homeName.textContent.trim();
+    }
+
+    if (awayName) {
+        $("nameB").textContent =
+            awayName.textContent.trim();
+    }
+
+    // Tokenin tunnistus
+
+    const match = html.match(/token\s*:\s*['"]([^'"]+)['"]/);
+
+    if (!match) {
+        throw new Error(ia ei löytynyt");
+    }
+
+    const token = match[1];
+
+    log("Token löytyi");
+
+    return token;
+}
+
+// ===================================
+// WEBSOCKET
 // ===================================
 
 async function startScoreboard() {
@@ -221,48 +276,101 @@ async function startScoreboard() {
 
         const token = await getToken();
 
+        log("Muodostetaan WebSocket-yhteys...");
+
         const centrifuge = new Centrifuge(
-        WS_URL,
-        { token: token }
+            "wss://centrifugo.torneopal.com:8000/connection/websocket",
+            { token: token }
         );
 
         centrifuge.on("connected", function() {
-            console.log("WebSocket yhdistetty");
+
+            log("WEBSOCKET YHDISTETTY");
+
         });
 
         centrifuge.on("disconnected", function(ctx) {
-            console.log("Yhteys katkennut:", ctx.reason);
+
+            log("Yhteys katkennut: " + ctx.reason);
+
         });
 
         centrifuge.on("error", function(ctx) {
-            console.error("WebSocket-virhe:", ctx);
+
+            log("WebSocket-virhe: " + (ctx.error?.message || "Tuntematon"));
+
         });
 
         const subscription = centrifuge.newSubscription(
-            "lentopallo:" + MATCH_ID
+            "lentopallo:" + MATCH_ID,
+            { since: {} }
         );
 
-        subscription.on("subscribed", function() {
-            console.log("Ottelukanava tilattu");
+        let liveReceived = false;
+
+        subscription.on("subscribed", async function() {
+
+            log("OTTELUKANAVA TILATTU");
+
+            try {
+
+                const history = await subscription.history({
+                    limit: 1,
+                    reverse: true
+                });
+
+                log("HISTORY: " + history.publications.length);
+
+                if (
+                    history.publications.length > 0 &&
+                    !liveReceived
+                ) {
+
+                    updateScore(
+                        history.publications[0].data
+                    );
+
+                    log("Viimeisin pistetilanne vastaanotettu");
+
+                }
+
+            } catch (error) {
+
+                log("HISTORY ERROR: " + error.message);
+
+            }
+
         });
 
         subscription.on("publication", function(ctx) {
+
+            liveReceived = true;
+
+            log("Uusi pistepäivitys");
+
             updateScore(ctx.data);
+
         });
 
         subscription.on("error", function(ctx) {
-            console.error("Kanavavirhe:", ctx);
+
+            log("Kanavavirhe: " + (ctx.error?.message || "Tuntematon"));
+
+        });
+
+        subscription.on("unsubscribed", function(ctx) {
+
+            log("Kanavatilaus päättyi: " + ctx.reason);
+
         });
 
         subscription.subscribe();
+
         centrifuge.connect();
 
     } catch (error) {
 
-        console.error("Tulostaulun käynnistysvirhe:", error);
-
-        // Uusi yritys 10 sekunnin kuluttua
-        setTimeout(startScoreboard, 10000);
+        log("KÄYNNISTYSVIRHE: " + error.message);
 
     }
 }
