@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fi">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Torneopal getMatch API Test</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #20242b;
+    color: white;
+    padding: 20px;
+    max-width: 700px;
+    margin: auto;
+}
+
+.box {
+    background: #333b48;
+    padding: 15px;
+    margin-bottom: 15px;
+    border-radius: 8px;
+}
+
+input {
+    font-size: 20px;
+    padding: 10px;
+    width: 130px;
+}
+
+button {
+    font-size: 18px;
+    padding: 10px 15px;
+    cursor: pointer;
+}
+
+#status {
+    font-weight: bold;
+    color: orange;
+}
+
+.score {
+    font-size: 32px;
+    font-weight: bold;
+    margin: 15px 0;
+}
+
+.team {
+    margin: 8px 0;
+}
+
+#log {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+</style>
+
+</head>
+
+<body>
+
+<h2>Torneopal getMatch API Test</h2>
+
+<div class="box">
+
+    <form id="matchForm">
+        <label for="matchId">Ottelun ID:</label><br><br>
+
+        <input
+            type="number"
+            id="matchId"
+            value="827944"
+            min="1"
+            max="999999999"
+            required
+        >
+
+        <button type="submit">
+            Hae ottelu
+        </button>
+    </form>
+
+</div>
+
+<div class="box">
+
+    <strong>Yhteyden tila:</strong><br><br>
+
+ 
