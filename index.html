@@ -61,7 +61,7 @@ html, body {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #ffdb4d;
+    background: #00e676;
     visibility: hidden;
 }
 
@@ -107,7 +107,21 @@ html, body {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+.timeouts {
+    display: inline-flex;
+    gap: 4px;
+    margin-left: 8px;
+    align-items: center;
+}
 
+.timeout-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff3030;
+    display: inline-block;
+    flex-shrink: 0;
+}
 </style>
 </head>
 
@@ -120,11 +134,13 @@ html, body {
         <div class="team">
             <span id="serveA" class="serve"></span>
             <span id="nameA">Joukkue A</span>
+            <span id="timeoutsA" class="timeouts"></span>
         </div>
 
         <div class="team">
             <span id="serveB" class="serve"></span>
             <span id="nameB">Joukkue B</span>
+            <span id="timeoutsB" class="timeouts"></span>
         </div>
 
     </div>
@@ -171,6 +187,23 @@ function log(message) {
 // ===================================
 // PISTETIETOJEN PAIVITYS
 // ===================================
+function updateTimeouts(elementId, count) {
+
+    const element = document.getElementById(elementId);
+
+    const number = Math.min(
+        2,
+        Math.max(0, Number(count) || 0)
+    );
+
+    element.replaceChildren();
+
+    for (let i = 0; i < number; i++) {
+        const dot = document.createElement("span");
+        dot.className = "timeout-dot";
+        element.appendChild(dot);
+    }
+}
 
 function updateScore(match) {
 
@@ -195,6 +228,10 @@ function updateScore(match) {
 
     $("setsB").textContent =
         match.fs_B ?? "-";
+
+    // Käytetyt aikalisät
+    updateTimeouts("timeoutsA", match.live_timeouts_A);
+    updateTimeouts("timeoutsB", match.live_timeouts_B);
 
     $("serveA").classList.toggle(
         "active",
