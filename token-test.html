@@ -51,7 +51,7 @@ async function testToken() {
         const html = await response.text();
 
         const match = html.match(
-            /new Centrifuge\([^'"]+['"]/
+        /new Centrifuge\([^,]+,\s*\{\s*token\s*:\s*['"]([^'"]+)['"]/
         );
 
         if (match) {
