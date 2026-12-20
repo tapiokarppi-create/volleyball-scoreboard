@@ -172,4 +172,47 @@ async function startTest() {
         const url = new URL(API_URL);
 
         url.searchParams.set("match_id", MATCH_ID);
-        url.searchParams.set("timeStamp", 
+        url.searchParams.set("timeStamp", timeStamp);
+url.searchParams.set("hash", hash);
+
+setStatus("Haetaan ottelutietoja...");
+
+const response = await fetch(url.toString(), {
+    method: "GET",
+    headers: {
+        "Accept": ACCEPT_HEADER
+    },
+    cache: "no-store"
+});
+
+log("HTTP-status: " + response.status);
+
+const text = await response.text();
+
+log("Vastauksen alku: " + text.slice(0, 500));
+
+if (!response.ok) {
+    throw new Error("HTTP " + response.status);
+}
+
+const data = JSON.parse(text);
+
+if (data.call?.status === "error") {
+    throw new Error(data.call.error || "API-virhe");
+}
+
+showMatch(data);
+
+setStatus("SUCCESS", "lime");
+
+} catch (error) {
+    setStatus("TEST FAILED", "red");
+    log("Virhe: " + error.message);
+}
+}
+
+startTest();
+
+</script>
+</body>
+</html>
