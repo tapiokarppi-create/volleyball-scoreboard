@@ -212,10 +212,27 @@ async function startTest() {
             { since: {} }
         );
 
-        subscription.on("subscribed", function() {
-            status("OTTELUKANAVA TILATTU", "lime");
+        subscription.on("subscribed", async function() {
+        status("OTTELUKANAVA TILATTU", "lime");
+    
+        try {
+            const history = await subscription.history({
+                limit: 1,
+                reverse: true
+            });
+    
+            log("HISTORY: " + history.publications.length);
+    
+            if (history.publications.length > 0) {
+                updateScore(history.publications[0].data);
+                log("Viimeisin pistetilanne vastaanotettu");
+            }
+    
+        } catch (error) {
+            log("HISTORY ERROR: " + error.message);
+        }
         });
-
+        
         subscription.on("publication", function(ctx) {
 
             log("Uusi pistepäivitys");
