@@ -1,10 +1,10 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 
-
-
-
-
-
-
+<script>
 
 // ===================================
 // OTTELUN ASETUKSET
@@ -16,13 +16,13 @@ const DEBUG = false;
 
 // ===================================
 
+</script>
 
+<title>Volleyball Scoreboard</title>
 
-Volleyball Scoreboard
+<script src="https://unpkg.com/centrifuge@5.0.0/dist/centrifuge.js"></script>
 
-
-
-
+<style>
 html, body {
     margin: 0;
     padding: 0;
@@ -148,45 +148,45 @@ html, body {
     font-weight: bold;
     font-family: Arial, sans-serif;
 }
+</style>
+</head>
 
+<body>
 
+<div class="scoreboard">
 
+    <div class="teams">
 
+        <div class="team">
+            <span id="serveA" class="serve"></span>
+            <span id="nameA">Joukkue A</span>
+        </div>
 
+        <div class="team">
+            <span id="serveB" class="serve"></span>
+            <span id="nameB">Joukkue B</span>
+        </div>
 
+    </div>
 
+    <div class="sets">
+        <div class="value" id="setsA">-</div>
+        <div class="value" id="setsB">-</div>
+    </div>
+
+    <div class="points">
+        <div class="value" id="pointsA">-</div>
+        <div class="value" id="pointsB">-</div>
     
+        <span id="timeoutsA" class="timeouts"></span>
+        <span id="timeoutsB" class="timeouts"></span>
+    </div>
 
-        
-            
-            Joukkue A
-        
+</div>
+<div id="pointEvent"></div>
+<div id="debug"></div>
 
-        
-            
-            Joukkue B
-        
-
-    
-
-    
-        -
-        -
-    
-
-    
-        -
-        -
-    
-        
-        
-    
-
-
-
-
-
-
+<script>
 
 const $ = id => document.getElementById(id);
 
@@ -225,7 +225,40 @@ function updateTimeouts(elementId, count) {
 
     element.replaceChildren();
 
-    for (let i = 0; i 
+    for (let i = 0; i < number; i++) {
+        const dot = document.createElement("span");
+        dot.className = "timeout-dot";
+        element.appendChild(dot);
+    }
+}
+let currentScoreKey = null;
+
+function updatePointEvent(match) {
+
+    const period = String(match.live_period ?? "");
+    const pointsA = String(match.live_ps_A ?? "");
+    const pointsB = String(match.live_ps_B ?? "");
+
+    const scoreKey = period + ":" + pointsA + ":" + pointsB;
+
+    const element = document.getElementById("pointEvent");
+
+    // Uusi pistetilanne: vanha tapahtuma pois heti.
+    if (scoreKey !== currentScoreKey) {
+        const firstUpdate = currentScoreKey === null;
+
+        currentScoreKey = scoreKey;
+        element.textContent = "";
+        element.style.display = "none";
+
+        // Ensimmäisellä sivulatauksella ei näytetä
+        // mahdollista vanhaa pistetapahtumaa.
+        if (firstUpdate) return;
+    }
+
+    const events = match.recent_events || [];
+
+    const matchingEvents = events.filter(event =>
         event.code === "piste" &&
         String(event.period) === period &&
         String(event.ps_A) === pointsA &&
@@ -467,6 +500,7 @@ async function startScoreboard() {
 
 startScoreboard();
 
+</script>
 
-
-
+</body>
+</html>
