@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<script>
+
+// ===================================
+// OTTELUN ASETUKSET
+// ===================================
+
+const MATCH_ID = 815927;
+const DEBUG = false;
+
+// ===================================
+
+</script>
+
+<title>Volleyball Scoreboard Logo Test</title>
+
+<script src="https://unpkg.com/centrifuge@5.0.0/dist/centrifuge.js"></script>
+
+<style>
+
+html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent !important;
+    font-family: Arial, sans-serif;
+    color: white;
+}
+
+.scoreboard {
+    display: inline-flex;
+    margin: 8px;
+    background: rgba(13, 22, 35, 0.88);
+    border-radius: 9px;
+    overflow: hidden;
+    font-weight: bold;
+    font-size: 18px;
+}
+
+.teams {
+    min-width: 280px;
+}
+
+.team {
+    height: 38px;
+    display: grid;
+    grid-template-columns: 8px 48px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 8px;
+    padding: 0 12px;
+}
+
+.team + .team {
+    border-top: 1px solid #555;
+}
+
+.serve {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #00e676;
+    visibility: hidden;
+}
+
+.serve.active {
+    visibility: visible;
+}
+
+/* ===================================
+   LOGOT
+   =================================== */
+
+.logo-box {
+    width: 48px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.team-logo {
+    max-width: 44px;
+    max-height: 32px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    display: none;
+}
+
+.team-name {
+    white-space: nowrap;
+}
+
+/* ===================================
+   ERÄT JA PISTEET
+   =================================== */
+
+.sets, .points {
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+}
+
+.sets {
+    background: #414b59;
+    width: 50px;
+}
+
+.points {
+    background: #176bc0;
+    width: 65px;
+    position: relative;
+}
+
+.value {
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.value + .value {
+    border-top: 1px solid #777;
+}
+
+/* ===================================
+   AIKALISÄT
+   =================================== */
+
+.timeouts {
+    position: absolute;
+    right: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin: 0;
+}
+
+#timeoutsA {
+    top: 7px;
+}
+
+#timeoutsB {
+    bottom: 7px;
+}
+
+.timeout-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff3030;
+    display: block;
+}
+
+/* ===================================
+   PISTETAPAHTUMA
+   =================================== */
+
+#pointEvent {
+    display: none;
+    width: fit-content;
+    max-width: 440px;
+    margin: 0 8px 8px;
+    padding: 8px 14px;
+    background: rgba(13, 22, 35, 0.88);
+    color: white;
+    border-radius: 7px;
+    font-size: 16px;
+    font-weight: bold;
+    font-family: Arial, sans-serif;
+}
+
+/* ===================================
+   DEBUG
+   =================================== */
+
+#debug {
+    display: none;
+    margin: 8px;
+    padding: 12px;
+    background: #20242b;
+    color: white;
+    border-radius: 8px;
+    font-size: 13px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="scoreboard">
+
+    <div class="teams">
+
+        <div class="team">
+            <span id="serveA" class="serve"></span>
+
+            <span class="logo-box">
+                <img id="logoA" class="team-logo" alt="">
+            </span>
+
+            <span id="nameA" class="team-name">Joukkue A</span>
+        </div>
+
+        <div class="team">
+            <span id="serveB" class="serve"></span>
+
+            <span class="logo-box">
+                <img id="logoB" class="team-logo" alt="">
+            </span>
+
+            <span id="nameB" class="team-name">Joukkue B</span>
+        </div>
+
+    </div>
+
+    <div class="sets">
+        <div class="value" id="setsA">-</div>
+        <div class="value" id="setsB">-</div>
+    </div>
+
+    <div class="points">
+        <div class="value" id="pointsA">-</div>
+        <div class="value" id="pointsB">-</div>
+
+        <span id="timeoutsA" class="timeouts"></span>
+        <span id="timeoutsB" class="timeouts"></span>
+    </div>
+
+</div>
+
+<div id="pointEvent"></div>
+<div id="debug"></div>
+
+<script>
+
+const $ = id => document.getElementById(id);
+
+if (DEBUG) {
+    $("debug").style.display = "block";
+}
+
+// ===================================
+// TAPAHTUMALOKI
+// ===================================
+
+function log(message) {
+
+    console.log(message);
+
+    if (!DEBUG) return;
+
+    const time = new Date().toLocaleTimeString("fi-FI");
+
+    $("debug").textContent =
+        time + " - " + message + "\n" +
+        $("debug").textContent.slice(0, 4000);
+}
+
+// ===================================
+// LOGOJEN HAKU
+// ===================================
+
+const API_URL =
+    "https://lentopallo-api.torneopal.net/taso/rest/getMatch";
+
+const HASH_SECRET = "ysnyp4h6e9egetkc3s3v";
+
+const ACCEPT_HEADER = "json/df8e84j9xtdz269euy3h";
+
+async function sha256(text) {
+
+    const data = new TextEncoder().encode(text);
+
+    const digest = await crypto.subtle.digest(
+        "SHA-256",
+        data
+    );
+
+    return Array.from(new Uint8Array(digest))
+        .map(b => b.toString(16).padStart(2, "0"))
+        .join("");
+}
+
+function setLogo(side, url) {
+
+    const img = $("logo" + side);
+
+    img.style.display = "none";
+    img.removeAttribute("src");
+
+    if (!url) return;
+
+    try {
+
+        const parsed = new URL(url);
+
+        if (
+            parsed.protocol !== "https:" ||
+            parsed.hostname !== "cdn.torneopal.net"
+        ) {
+            log("Logo-osoite ei kelpaa: " + side);
+            return;
+        }
+
+        img.onload = function() {
+            img.style.display = "block";
+            log("Logo " + side + " ladattu");
+        };
+
+        img.onerror = function() {
+            img.style.display = "none";
+            log("Logon " + side + " lataus epäonnistui");
+        };
+
+        img.src = parsed.href;
+
+    } catch (error) {
+        log("Virheellinen logo-osoite: " + side);
+    }
+}
+
+async function loadLogos() {
+
+    try {
+
+        log("Haetaan joukkueiden logoja...");
+
+        const timeStamp = Date.now();
+
+        const hashInput =
+            "getMatch?" +
+            HASH_SECRET +
+            "&match_id=" + MATCH_ID +
+            "&timeStamp=" + timeStamp;
+
+        const hash = await sha256(hashInput);
+
+        const url = new URL(API_URL);
+
+        url.searchParams.set("match_id", MATCH_ID);
+        url.searchParams.set("timeStamp", timeStamp);
+        url.searchParams.set("hash", hash);
+
+        const response = await fetch(url.toString(), {
+            method: "GET",
+            headers: {
+                "Accept": ACCEPT_HEADER
+            },
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+        }
+
+        const data = await response.json();
+
+        if (data.call?.status !== "ok" || !data.match) {
+            throw new Error("getMatch ei palauttanut ottelua");
+        }
+
+        if (String(data.match.match_id) !== String(MATCH_ID)) {
+            throw new Error("Väärän ottelun tiedot");
+        }
+
+        setLogo("A", data.match.club_A_crest);
+        setLogo("B", data.match.club_B_crest);
+
+        log("Logot käsitelty");
+
+    } catch (error) {
+
+        log("LOGOJEN HAKUVIRHE: " + error.message);
+
+    }
+}
+
+// ===================================
+// AIKALISÄT
+// ===================================
+
+function updateTimeouts(elementId, count) {
+
+    const element = document.getElementById(elementId);
+
+    const number = Math.min(
+        2,
+        Math.max(0, Number(count) || 0)
+    );
+
+    element.replaceChildren();
+
+    for (let i = 0; i < number; i++) {
+        const dot = document.createElement("span");
+        dot.className = "timeout-dot";
+        element.appendChild(dot);
+    }
+}
+
+// ===================================
+// PISTETAPAHTUMAT
+// ===================================
+
+let currentScoreKey = null;
+
+function updatePointEvent(match) {
+
+    const period = String(match.live_period ?? "");
+    const pointsA = String(match.live_ps_A ?? "");
+    const pointsB = String(match.live_ps_B ?? "");
+
+    const scoreKey = period + ":" + pointsA + ":" + pointsB;
+
+    const element = document.getElementById("pointEvent");
+
+    if (scoreKey !== currentScoreKey) {
+
+        const firstUpdate = currentScoreKey === null;
+
+        currentScoreKey = scoreKey;
+
+        element.textContent = "";
+        element.style.display = "none";
+
+        if (firstUpdate) return;
+    }
+
+    const events = match.recent_events || [];
+
+    const matchingEvents = events.filter(event =>
+        event.code === "piste" &&
+        String(event.period) === period &&
+        String(event.ps_A) === pointsA &&
+        String(event.ps_B) === pointsB &&
+        event.description
+    );
+
+    if (matchingEvents.length === 0) return;
+
+    const event = matchingEvents[matchingEvents.length - 1];
+
+    const descriptions = {
+        serve: "Ässä",
+        attack: "Hyökkäys",
+        return: "VO-hyökkäys",
+        block: "Torjunta",
+        error_serve: "Syöttövirhe",
+        error_attack: "Hyökkäysvirhe",
+        error_technical: "Tekninen virhe"
+    };
+
+    const reason =
+        descriptions[event.description] || event.description;
+
+    const player = event.player_name
+        ? (event.shirt_number ? "#" + event.shirt_number + " " : "") +
+          event.player_name + " | "
+        : "";
+
+    element.textContent =
+        reason + (player ? " | " + player.replace(/ \| $/, "") : "");
+
+    element.style.display = "block";
+}
+
+// ===================================
+// PISTETIETOJEN PÄIVITYS
+// ===================================
+
+function updateScore(match) {
+
+    if (!match) return;
+
+    if (
+        match.match_id != null &&
+        String(match.match_id) !== String(MATCH_ID)
+    ) {
+        log("Väärä ottelutunnus");
+        return;
+    }
+
+    $("pointsA").textContent =
+        match.live_ps_A === "" ? 0 : match.live_ps_A ?? "-";
+
+    $("pointsB").textContent =
+        match.live_ps_B === "" ? 0 : match.live_ps_B ?? "-";
+
+    $("setsA").textContent =
+        match.fs_A ?? "-";
+
+    $("setsB").textContent =
+        match.fs_B ?? "-";
+
+    updateTimeouts("timeoutsA", match.live_timeouts_A);
+    updateTimeouts("timeoutsB", match.live_timeouts_B);
+
+    $("serveA").classList.toggle(
+        "active",
+        match.live_serve_team === "A"
+    );
+
+    $("serveB").classList.toggle(
+        "active",
+        match.live_serve_team === "B"
+    );
+
+    updatePointEvent(match);
+
+    log("PISTEPÄIVITYS VASTAANOTETTU");
+}
+
+// ===================================
+// TOKEN JA JOUKKUEIDEN NIMET
+// ===================================
+
+async function getToken() {
+
+    log("Haetaan tokenia...");
+
+    const url =
+        "https://kisa.lentopallo.fi/taso/scoreboard.php?otteluid="
+        + MATCH_ID;
+
+    const response = await fetch(url, {
+        cache: "no-store"
+    });
+
+    if (!response.ok) {
+        throw new Error("HTTP " + response.status);
+    }
+
+    const html = await response.text();
+
+    // Joukkueiden nimet
+    const doc = new DOMParser().parseFromString(
+        html,
+        "text/html"
+    );
+
+    const homeName = doc.querySelector("#homename span");
+    const awayName = doc.querySelector("#awayname span");
+
+    if (homeName) {
+        $("nameA").textContent =
+            homeName.textContent.trim();
+    }
+
+    if (awayName) {
+        $("nameB").textContent =
+            awayName.textContent.trim();
+    }
+
+    // ===================================
+    // TOKENIN TUNNISTUS
+    // ===================================
+    //
+    // Vältetään aiemmin keskustelussa
+    // rikkoutunut regex-rivi.
+    //
+    // Etsitään token: '...' tai token: "..."
+    // ilman säännöllistä lauseketta.
+    //
+
+    const tokenPosition = html.indexOf("token:");
+
+    if (tokenPosition === -1) {
+        throw new Error("Tokenia ei löytynyt");
+    }
+
+    const afterToken = html.substring(tokenPosition + 6).trimStart();
+
+    const quote = afterToken.charAt(0);
+
+    if (quote !== "'" && quote !== '"') {
+        throw new Error("Tokenin muoto ei kelpaa");
+    }
+
+    const endPosition = afterToken.indexOf(quote, 1);
+
+    if (endPosition === -1) {
+        throw new Error("Tokenin loppua ei löytynyt");
+    }
+
+    const token = afterToken.substring(1, endPosition);
+
+    if (!token) {
+        throw new Error("Token on tyhjä");
+    }
+
+    log("Token löytyi");
+
+    return token;
+}
+
+// ===================================
+// WEBSOCKET
+// ===================================
+
+async function startScoreboard() {
+
+    try {
+
+        const token = await getToken();
+
+        log("Muodostetaan WebSocket-yhteys...");
+
+        const centrifuge = new Centrifuge(
+            "wss://centrifugo.torneopal.com:8000/connection/websocket",
+            { token: token }
+        );
+
+        centrifuge.on("connected", function() {
+            log("WEBSOCKET YHDISTETTY");
+        });
+
+        centrifuge.on("disconnected", function(ctx) {
+            log("Yhteys katkennut: " + ctx.reason);
+        });
+
+        centrifuge.on("error", function(ctx) {
+            log(
+                "WebSocket-virhe: " +
+                (ctx.error?.message || "Tuntematon")
+            );
+        });
+
+        const subscription = centrifuge.newSubscription(
+            "lentopallo:" + MATCH_ID,
+            { since: {} }
+        );
+
+        let liveReceived = false;
+
+        subscription.on("subscribed", async function() {
+
+            log("OTTELUKANAVA TILATTU");
+
+            try {
+
+                const history = await subscription.history({
+                    limit: 1,
+                    reverse: true
+                });
+
+                log("HISTORY: " + history.publications.length);
+
+                if (
+                    history.publications.length > 0 &&
+                    !liveReceived
+                ) {
+
+                    updateScore(
+                        history.publications[0].data
+                    );
+
+                    log("Viimeisin pistetilanne vastaanotettu");
+                }
+
+            } catch (error) {
+
+                log("HISTORY ERROR: " + error.message);
+
+            }
+        });
+
+        subscription.on("publication", function(ctx) {
+
+            liveReceived = true;
+
+            log("Uusi pistepäivitys");
+
+            updateScore(ctx.data);
+        });
+
+        subscription.on("error", function(ctx) {
+            log(
+                "Kanavavirhe: " +
+                (ctx.error?.message || "Tuntematon")
+            );
+        });
+
+        subscription.on("unsubscribed", function(ctx) {
+            log("Kanavatilaus päättyi: " + ctx.reason);
+        });
+
+        subscription.subscribe();
+        centrifuge.connect();
+
+    } catch (error) {
+
+        log("KÄYNNISTYSVIRHE: " + error.message);
+
+    }
+}
+
+// ===================================
+// KÄYNNISTYS
+// ===================================
+
+loadLogos();
+startScoreboard();
+
+</script>
+
+</body>
+</html>
