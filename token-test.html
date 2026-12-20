@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torneopal Token Test</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    padding: 20px;
+    background: #20242b;
+    color: white;
+}
+#result {
+    padding: 20px;
+    border-radius: 8px;
+    background: #333;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Torneopal Token Test</h2>
+<div id="result">Testi käynnistyy...</div>
+
+<script>
+
+const MATCH_ID = 818500;
+
+async function testToken() {
+
+    const result = document.getElementById("result");
+
+    const url =
+        "https://kisa.lentopallo.fi/taso/scoreboard.php?otteluid="
+        + MATCH_ID;
+
+    try {
+
+        const response = await fetch(url, {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+        }
+
+        const html = await response.text();
+
+        const match = html.match(
+            /new Centrifuge\([^'"]+['"]/
+        );
+
+        if (match) {
+
+            const payload = JSON.parse(
+                atob(
+                    match[1].split(".")[1]
+                        .replace(/-/g, "+")
+                        .replace(/_/g, "/")
+                )
+            );
+
+            result.textContent =
+                "SUCCESS!\n\n" +
+                "Token löytyi.\n" +
+                "Ottelu: " + MATCH_ID + "\n" +
+                "Vanhenee: " +
+                new Date(payload.exp * 1000)
+                    .toLocaleString("fi-FI");
+
+            result.style.background = "green";
+
+        } else {
+
+            result.textContent =
+                "Sivu luettiin, mutta tokenia ei löytynyt.";
+
+            result.style.background = "orange";
+        }
+
+    } catch (error) {
+
+        result.textContent =
+            "TEST FAILED\n\n" +
+            error.message +
+            "\n\nMahdollinen CORS-rajoitus.";
+
+        result.style.background = "darkred";
+    }
+}
+
+testToken();
+
+</script>
+
+</body>
+</html>
