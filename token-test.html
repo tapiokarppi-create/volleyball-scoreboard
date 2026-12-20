@@ -139,13 +139,11 @@ async function startTest() {
 
         const html = await response.text();
 
-        const match = html.match(
-            /new\s+Centrifuge\s*\([^'"]+['"]/
-        );
+        const match = html.match(/token\s*:\s*['"]([^'"]+)['"]/);
 
-        const match = html.match(
-        /new\s+Centrifuge\s*\([\s\S]*?token\s*:\s*['"]([^'"]+)['"]/
-        );
+        if (!match) {
+        throw new Error("Tokenia ei löytynyt");
+        }
 
         const token = match[1];
 
