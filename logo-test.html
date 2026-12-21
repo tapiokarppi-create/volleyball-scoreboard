@@ -12,6 +12,7 @@
 
 const MATCH_ID = 812154;
 const DEBUG = false;
+const TEST_MODE = true;
 
 // ===================================
 
@@ -239,6 +240,11 @@ html, body {
 <div id="pointEvent"></div>
 <div id="debug"></div>
 
+<div id="testControls" style="display:none; margin:8px;">
+    <button onclick="testPoint('A')">Joukkue A +1</button>
+    <button onclick="testPoint('B')">Joukkue B +1</button>
+</div>
+    
 <script>
 
 const $ = id => document.getElementById(id);
@@ -705,8 +711,41 @@ async function startScoreboard() {
 // KÄYNNISTYS
 // ===================================
 
+// ===================================
+// TESTITILA
+// ===================================
+
+function testPoint(team) {
+
+    const element = $("points" + team);
+
+    const current = Number(element.textContent) || 0;
+
+    element.textContent = current + 1;
+}
+
+// ===================================
+// KÄYNNISTYS
+// ===================================
+
 loadLogos();
-startScoreboard();
+
+if (TEST_MODE) {
+
+    $("testControls").style.display = "block";
+
+    $("pointsA").textContent = "0";
+    $("pointsB").textContent = "0";
+
+    $("setsA").textContent = "0";
+    $("setsB").textContent = "0";
+
+} else {
+
+    startScoreboard();
+
+}
+
 
 </script>
 
