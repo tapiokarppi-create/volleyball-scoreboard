@@ -722,6 +722,12 @@ function testPoint(team) {
     const current = Number(element.textContent) || 0;
 
     element.textContent = current + 1;
+
+    element.classList.remove("point-flash");
+
+    void element.offsetWidth;
+
+    element.classList.add("point-flash");
 }
 
 // ===================================
