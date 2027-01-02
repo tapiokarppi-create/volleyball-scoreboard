@@ -493,6 +493,10 @@ function updatePointEvent(match) {
 // PISTETIETOJEN PÄIVITYS
 // ===================================
 
+let previousPointsA = null;
+let previousPointsB = null;
+
+    
 function updateScore(match) {
 
     if (!match) return;
@@ -505,17 +509,43 @@ function updateScore(match) {
         return;
     }
 
-    $("pointsA").textContent =
+    const newPointsA =
         match.live_ps_A === "" ? 0 : match.live_ps_A ?? "-";
 
-    $("pointsB").textContent =
+    const newPointsB =
         match.live_ps_B === "" ? 0 : match.live_ps_B ?? "-";
 
-    $("setsA").textContent =
-        match.fs_A ?? "-";
+    $("pointsA").textContent = newPointsA;
+    $("pointsB").textContent = newPointsB;
 
-    $("setsB").textContent =
-        match.fs_B ?? "-";
+    // Käynnistetään vilkkuminen vain pisteen kasvaessa.
+    // Ensimmäinen päivitys ei käynnistä animaatiota.
+
+    if (
+        previousPointsA !== null &&
+        Number(newPointsA) > Number(previousPointsA)
+    ) {
+        const element = $("pointsA");
+        element.classList.remove("point-flash");
+        void element.offsetWidth;
+        element.classList.add("point-flash");
+    }
+
+    if (
+        previousPointsB !== null &&
+        Number(newPointsB) > Number(previousPointsB)
+    ) {
+        const element = $("pointsB");
+        element.classList.remove("point-flash");
+        void element.offsetWidth;
+        element.classList.add("point-flash");
+    }
+
+    previousPointsA = newPointsA;
+    previousPointsB = newPointsB;
+
+    $("setsA").textContent = match.fs_A ?? "-";
+    $("setsB").textContent = match.fs_B ?? "-";
 
     updateTimeouts("timeoutsA", match.live_timeouts_A);
     updateTimeouts("timeoutsB", match.live_timeouts_B);
